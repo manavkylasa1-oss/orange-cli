@@ -2,7 +2,7 @@
 from typing import Iterable
 from cli_orange.domain.user import User
 from cli_orange.domain.errors import DomainError
-from cli_orange.orange_db.db import USERS
+from db import USERS
 from .auth import AuthService
 
 class UsersService:

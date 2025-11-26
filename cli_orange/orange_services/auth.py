@@ -1,6 +1,6 @@
 import hashlib
 from cli_orange.domain.errors import AuthError
-from cli_orange.orange_db.db import USERS
+from db import USERS
 
 
 def _hash(pw: str) -> str:

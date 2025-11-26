@@ -13,7 +13,7 @@ from cli_orange.domain.errors import DomainError, AuthError
 from cli_orange.orange_services.auth import AuthService
 from cli_orange.orange_services.users_services import UsersService
 from cli_orange.orange_services.portfolio import PortfolioService
-from cli_orange.orange_db.db import USERS, SECURITIES, load_state, save_state
+from db import USERS, SECURITIES, load_state, save_state
 
 console = Console()
 

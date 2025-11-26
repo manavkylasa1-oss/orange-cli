@@ -2,25 +2,32 @@ import uuid
 from typing import Iterable
 from cli_orange.domain.errors import DomainError
 from cli_orange.domain.portfolio import Portfolio
-from cli_orange.orange_db.db import USERS, PORTFOLIOS
+from db import USERS, PORTFOLIOS
 
 class PortfolioService:
     def list_by_owner(self, owner_username: str) -> Iterable[Portfolio]:
         return [p for p in PORTFOLIOS.values() if p.owner == owner_username]
 
-    def create(self, owner_username: str, name: str, strategy: str) -> Portfolio:
+    def create(self, owner_username: str, name: str, description: str) -> Portfolio:
         if owner_username not in USERS:
             raise DomainError("Owner not found.")
         pid = str(uuid.uuid4())[:8]
-        p = Portfolio(id=pid, owner=owner_username, name=name, strategy=strategy)
-        PORTFOLIOS[pid] = p
+        p = Portfolio(id=pid, owner=owner_username, name=name, description=description)
+        PORTFOLIOS[p.id] = p
         return p
 
-    def delete(self, owner_username: str, portfolio_id: str) -> None:
-        p = PORTFOLIOS.get(portfolio_id)
-        if not p or p.owner != owner_username:
-            raise DomainError("Portfolio not found.")
-        PORTFOLIOS.pop(portfolio_id)
+
+    def delete(self, username: str) -> None:
+        if username == "admin":
+            raise DomainError("Admin user cannot be deleted.")
+        if username not in USERS:
+            raise DomainError("User not found.")
+        # NEW: check portfolios
+        has_portfolios = any(p.owner == username for p in PORTFOLIOS.values())
+        if has_portfolios:
+            raise DomainError("User has existing portfolios. Delete portfolios before deleting user.")
+        USERS.pop(username)
+
 
     def buy(self, owner_username: str, portfolio_id: str, ticker: str, quantity: float, price: float):
         if quantity <= 0:
@@ -35,7 +42,7 @@ class PortfolioService:
         if user.balance < required:
             raise DomainError("Insufficient balance.")
         user.balance -= required
-        p.add(ticker.upper(), quantity)
+        p.add(ticker.upper(), quantity,price)
 
     def sell(self, owner_username: str, portfolio_id: str, ticker: str, quantity: float, price: float):
         if quantity <= 0:
@@ -50,5 +57,5 @@ class PortfolioService:
         if not p.has(t, quantity):
             raise DomainError("Not enough quantity to sell.")
         proceeds = quantity * price
-        p.add(t, -quantity)
+        p.add(t, -quantity,price)
         user.balance += proceeds

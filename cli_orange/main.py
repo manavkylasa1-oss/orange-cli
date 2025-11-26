@@ -13,7 +13,7 @@ from cli_orange.domain.errors import DomainError, AuthError
 from cli_orange.orange_services.auth import AuthService
 from cli_orange.orange_services.users_services import UsersService
 from cli_orange.orange_services.portfolio import PortfolioService
-from cli_orange.orange_db.db import USERS, SECURITIES, load_state, save_state
+from db import USERS, SECURITIES, load_state, save_state
 
 console = Console()
 
@@ -133,8 +133,8 @@ def run():
                         # create first portfolio?
                         if ui.ask_text("Create your first portfolio now? (y/n)").lower().startswith("y"):
                             name = ui.ask_text("Portfolio name")
-                            strat = ui.ask_text("Strategy (free text)")
-                            created_portfolio = portfolios.create(new_user.username, name=name, strategy=strat)
+                            desc= ui.ask_text("Portfolio description")
+                            created_portfolio = portfolios.create(new_user.username, name=name,description=desc)
                             save_state()
                             ui.success(f"Created portfolio {created_portfolio.id}.")
 
@@ -254,14 +254,14 @@ def run():
                         rows = []
                         for p in portfolios.list_by_owner(logged_in.username):
                             holdings = "\n".join(f"{t}: {q}" for t, q in p.holdings.items()) or "-"
-                            rows.append((p.name, p.strategy, holdings, p.id))
-                        ui.print_table("Your Portfolios", ["Name", "Strategy", "Holdings", "ID"], rows)
+                            rows.append((p.name, p.description, holdings, p.id))
+                        ui.print_table("Your Portfolios", ["Name", "Description", "Holdings", "ID"], rows)
                         ui.pause()
 
                     elif sub == "2":  # create new portfolio
                         name = ui.ask_text("Portfolio name")
-                        strat = ui.ask_text("Strategy")
-                        p = portfolios.create(owner_username=logged_in.username, name=name, strategy=strat)
+                        desc = ui.ask_text("Porfolio Description")
+                        p = portfolios.create(owner_username=logged_in.username, name=name, description=desc)
                         save_state()
                         ui.success(f"Created portfolio {p.id}.")
 
