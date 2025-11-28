@@ -1,4 +1,9 @@
 rich>=13.7
+SQLAlchemy
+ pymysql
+PyMySQL
+pytest
+pytest-cov
 
 
 

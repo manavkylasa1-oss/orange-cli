@@ -1,43 +1,47 @@
-# cli_orange/orange_db/db.py
+
+
 from __future__ import annotations
 
-import pickle
-from pathlib import Path
-from typing import Dict
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, scoped_session, declarative_base
+from cli_orange.infra.config import DATABASE_URL
 
-from cli_orange.domain.user import User
-from cli_orange.domain.portfolio import Portfolio
-from cli_orange.domain.security import Security
+# Base class for all ORM models
+Base = declarative_base()
 
-USERS: Dict[str, User] = {}
-PORTFOLIOS: Dict[str, Portfolio] = {}
+# Fallback URL if env var is missing (useful for tests / other machines)
+DEFAULT_URL = "mysql+pymysql://root:password@localhost:3306/orange_cli"
 
-SECURITIES = {
-    "AAPL": Security("AAPL", "Apple", 100.00),
-    "MSFT": Security("MSFT", "Microsoft", 120.00),
-    "GOOG": Security("GOOG", "Alphabet", 150.00),
-    "TSLA": Security("TSLA", "Tesla", 90.00),
-    "NVDA": Security("NVDA", "Nvidia", 200.00),
-}
+engine = create_engine(
+    DATABASE_URL or DEFAULT_URL,
+    echo=False,          # keep False for normal use; can turn True when debugging
+    future=True,
+)
 
-_DATA_DIR = Path(__file__).resolve().parents[1] / "data"
-_DATA_DIR.mkdir(parents=True, exist_ok=True)
-_STATE_FILE = _DATA_DIR / "state.pkl"
+SessionLocal = scoped_session(
+    sessionmaker(
+        bind=engine,
+        autoflush=False,
+        autocommit=False,
+        expire_on_commit=False,
+    )
+)
 
-def load_state() -> None:
-    if not _STATE_FILE.exists():
-        return
-    try:
-        with _STATE_FILE.open("rb") as f:
-            state = pickle.load(f)
-        USERS.clear(); USERS.update(state.get("USERS", {}))
-        PORTFOLIOS.clear(); PORTFOLIOS.update(state.get("PORTFOLIOS", {}))
-    except Exception:
-        pass
 
-def save_state() -> None:
-    try:
-        with _STATE_FILE.open("wb") as f:
-            pickle.dump({"USERS": USERS, "PORTFOLIOS": PORTFOLIOS}, f)
-    except Exception:
-        pass
+def get_session():
+    """
+    Return a new SQLAlchemy session.
+    Used by services (UsersService, PortfolioService, etc.).
+    """
+    return SessionLocal()
+
+
+def init_db() -> None:
+    """
+    Create all tables if they don't already exist.
+    This is called once at app startup and in tests.
+    """
+    # Import models so they are registered with Base.metadata
+    from cli_orange.data import models  # noqa: F401
+
+    Base.metadata.create_all(bind=engine)

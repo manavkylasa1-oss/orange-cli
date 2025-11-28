@@ -2,59 +2,61 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Dict
+from typing import Dict
 
-from .investment import Investment
 
 @dataclass
 class Portfolio:
-    id: str
-    owner: str              # username
-    name: str
-    description: str        # NEW: required by spec
-    holdings: List[Investment] = field(default_factory=list)  # NEW: list of Investment
+    """
+    Domain Portfolio object used by services and tests.
 
-    # --- helper methods used by services/CLI ---
+    Tests expect:
+      - .owner         -> username string
+      - .name          -> portfolio name
+      - .description   -> free-text strategy/description
+      - .holdings      -> dict[ticker -> quantity]
+
+    The CLI code sometimes refers to .strategy and .owner_username,
+    so we provide read-only properties for those names too.
+    """
+
+    id: str
+    owner: str
+    name: str
+    description: str
+    holdings: Dict[str, float] = field(default_factory=dict)
+
+    # --- compatibility helpers for existing code ---
+
+    @property
+    def owner_username(self) -> str:
+        """Alias used by some older code."""
+        return self.owner
+
+    @property
+    def strategy(self) -> str:
+        """Alias so main.py can use p.strategy."""
+        return self.description
+
+    # --- small helpers used in services/tests ---
 
     def total_quantity(self, ticker: str) -> float:
+        """Return total quantity for a given ticker (case-insensitive)."""
         t = ticker.upper()
-        return sum(inv.quantity for inv in self.holdings if inv.ticker == t)
+        return float(self.holdings.get(t, 0.0))
 
     def has(self, ticker: str, qty: float) -> bool:
+        """Return True if the portfolio has at least `qty` of `ticker`."""
         return self.total_quantity(ticker) >= qty
 
-    def add(self, ticker: str, qty: float, price: float) -> None:
-        """
-        qty > 0  -> buy  (append a new lot)
-        qty < 0  -> sell (reduce lots FIFO-style)
-        """
-        t = ticker.upper()
-
-        if qty > 0:
-            self.holdings.append(Investment(ticker=t, quantity=qty, purchase_price=price))
-            return
-
-        # selling: reduce quantity across existing lots
-        remaining = -qty  # positive amount to remove
-        for inv in list(self.holdings):
-            if inv.ticker != t:
-                continue
-            if remaining <= 0:
-                break
-
-            if inv.quantity > remaining:
-                inv.quantity -= remaining
-                remaining = 0
-            else:
-                remaining -= inv.quantity
-                self.holdings.remove(inv)
-
-        # in theory remaining should be 0 because PortfolioService.sell
-        # checks `has` before calling this
-
     def aggregated_holdings(self) -> Dict[str, float]:
-        """Convenience for the CLI: ticker -> total quantity."""
-        out: Dict[str, float] = {}
-        for inv in self.holdings:
-            out[inv.ticker] = out.get(inv.ticker, 0.0) + inv.quantity
-        return out
+        """
+        Return a copy of the holdings mapping.
+
+        Tests call this to assert on per-ticker quantities. If, in the
+        future, holdings need to be computed from multiple rows or a
+        different source, that logic can live here without breaking
+        callers.
+        """
+        # shallow copy so callers don't accidentally mutate internal state
+        return dict(self.holdings)
