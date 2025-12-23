@@ -1,0 +1,15 @@
+[run]
+# Measure coverage only for core app + db
+source =
+    cli_orange
+    db
+
+# Omit CLI/UI and simple DTOs that aren't part of core business logic
+omit =
+    cli_orange/main.py
+    cli_orange/cli/*
+    cli_orange/domain/investment.py
+    cli_orange/domain/user.py
+
+[report]
+show_missing = True
